@@ -1,0 +1,20 @@
+#!/bin/sh
+
+commit_msg=$(cat "$1")
+
+# Conventional commit pattern: type(scope): description
+pattern="^(feat|fix|docs|style|refactor|perf|test|chore|ci)(\([a-z]+\))?: .+"
+
+if ! echo "$commit_msg" | grep -qE "$pattern"; then
+  echo ""
+  echo "  DOUBLES: Bad commit message format."
+  echo ""
+  echo "  Expected: type(scope): description"
+  echo "  Example:  feat(data): add cars debate"
+  echo "  Example:  fix(ui): dark mode toggle not working"
+  echo ""
+  echo "  Types: feat fix docs style refactor perf test chore ci"
+  echo "  Scopes: ui data auth api docs config"
+  echo ""
+  exit 1
+fi
