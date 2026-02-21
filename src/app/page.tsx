@@ -7,13 +7,15 @@ import { ComingSoon } from "@/components/coming-soon";
 import { Footer } from "@/components/footer";
 import { AIChatButton } from "@/components/ai-chat";
 import { getAllDebates } from "@/lib/debates";
-import { getTotalVotes } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const allDebates = await getAllDebates();
-  const totalVotes = getTotalVotes();
+  const totalVotes = allDebates.reduce(
+    (sum, d) => sum + d.items.reduce((s, i) => s + i.votes, 0),
+    0
+  );
 
   return (
     <main className="min-h-screen bg-background">

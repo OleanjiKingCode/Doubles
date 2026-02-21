@@ -17,7 +17,7 @@ export function CategoryCard({
 
   return (
     <Link
-      href={`/category/${category.slug}`}
+      href={`/${category.slug}`}
       className={`group block border border-border hover:border-primary/50 transition-all duration-300 cursor-pointer bg-card anim-fade-up delay-${index + 3}`}
     >
       <div className="p-6">

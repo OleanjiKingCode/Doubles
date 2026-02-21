@@ -87,7 +87,7 @@ export function CreateDebateForm() {
         return;
       }
 
-      router.push(`/category/${data.debate.slug}`);
+      router.push(`/${data.debate.slug}`);
     } catch {
       setError("Network error. Please try again.");
     } finally {

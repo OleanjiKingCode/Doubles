@@ -1,5 +1,7 @@
 import { getServiceSupabase } from "@/lib/supabase";
 import { fetchDebateFromIPFS } from "@/lib/pinata";
+import { auth } from "@/auth";
+import { headers } from "next/headers";
 import {
   categories,
   getCategoryBySlug,
@@ -89,6 +91,41 @@ function ipfsToUnified(
   };
 }
 
+// Fetch real vote counts from Supabase and overlay onto categories
+async function mergeVoteCounts(
+  debates: UnifiedCategory[]
+): Promise<UnifiedCategory[]> {
+  const supabase = getServiceSupabase();
+  if (!supabase) return debates;
+
+  const slugs = debates.map((d) => d.slug);
+  const { data: counts } = await supabase
+    .from("vote_counts")
+    .select("*")
+    .in("category_slug", slugs);
+
+  if (!counts || counts.length === 0) {
+    // No real votes yet — zero out mock votes
+    return debates.map((d) => ({
+      ...d,
+      items: d.items.map((i) => ({ ...i, votes: 0 })),
+    }));
+  }
+
+  const countMap = new Map<string, number>();
+  for (const row of counts) {
+    countMap.set(`${row.category_slug}:${row.item_id}`, row.vote_count);
+  }
+
+  return debates.map((d) => ({
+    ...d,
+    items: d.items.map((i) => ({
+      ...i,
+      votes: countMap.get(`${d.slug}:${i.id}`) ?? 0,
+    })),
+  }));
+}
+
 function slugifyItemName(name: string, index: number): string {
   const slug = name
     .toLowerCase()
@@ -124,11 +161,11 @@ export async function getUserDebates(): Promise<UnifiedCategory[]> {
   );
 }
 
-// All debates merged (seed + user-created)
+// All debates merged (seed + user-created) with real vote counts
 export async function getAllDebates(): Promise<UnifiedCategory[]> {
   const seed = seedAsUnified();
   const userDebates = await getUserDebates();
-  return [...seed, ...userDebates];
+  return mergeVoteCounts([...seed, ...userDebates]);
 }
 
 // Get a single debate by slug — reads full content from Pinata when available
@@ -137,7 +174,10 @@ export async function getDebateBySlug(
 ): Promise<UnifiedCategory | null> {
   // Check seed data first (fast, no network)
   const seedCat = getCategoryBySlug(slug);
-  if (seedCat) return { ...seedCat, source: "seed" };
+  if (seedCat) {
+    const [withCounts] = await mergeVoteCounts([{ ...seedCat, source: "seed" }]);
+    return withCounts;
+  }
 
   // Check Supabase for the debate reference
   const supabase = getServiceSupabase();
@@ -156,7 +196,9 @@ export async function getDebateBySlug(
   if (debate.ipfs_cid) {
     const ipfsData = await fetchDebateFromIPFS(debate.ipfs_cid);
     if (ipfsData) {
-      return ipfsToUnified(debate, ipfsData);
+      const result = ipfsToUnified(debate, ipfsData);
+      const [withCounts] = await mergeVoteCounts([result]);
+      return withCounts;
     }
     // Pinata fetch failed — fall back to Supabase copy
   }
@@ -167,7 +209,9 @@ export async function getDebateBySlug(
     .select("*")
     .eq("debate_id", debate.id);
 
-  return dbToUnified(debate, (items as DbDebateItem[]) ?? []);
+  const result = dbToUnified(debate, (items as DbDebateItem[]) ?? []);
+  const [withCounts] = await mergeVoteCounts([result]);
+  return withCounts;
 }
 
 // Search debates — Supabase for listing/filtering, seed data client-side
@@ -235,5 +279,77 @@ export async function searchDebates(
     dbToUnified(d, (items as DbDebateItem[]) ?? [])
   );
 
-  return [...seedResults, ...dbResults];
+  return mergeVoteCounts([...seedResults, ...dbResults]);
+}
+
+const DAILY_VOTE_LIMIT = 50;
+const ANON_VOTE_LIMIT = 5;
+
+export interface VoteStatus {
+  votedItemId: string | null;
+  remaining: number;
+  isAuthenticated: boolean;
+}
+
+// Check vote status for the current user/IP server-side (instant on page load)
+export async function getVoteStatus(
+  categorySlug: string
+): Promise<VoteStatus> {
+  const supabase = getServiceSupabase();
+  if (!supabase) return { votedItemId: null, remaining: ANON_VOTE_LIMIT, isAuthenticated: false };
+
+  // Check authenticated user first
+  const session = await auth();
+  if (session?.user?.id) {
+    const userId = session.user.id;
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const [{ data: vote }, { count }] = await Promise.all([
+      supabase
+        .from("votes")
+        .select("item_id")
+        .eq("user_id", userId)
+        .eq("category_slug", categorySlug)
+        .maybeSingle(),
+      supabase
+        .from("votes")
+        .select("*", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .gte("created_at", todayStart.toISOString()),
+    ]);
+
+    return {
+      votedItemId: vote?.item_id ?? null,
+      remaining: Math.max(0, DAILY_VOTE_LIMIT - (count ?? 0)),
+      isAuthenticated: true,
+    };
+  }
+
+  // Anonymous: check by IP
+  const headersList = await headers();
+  const ip =
+    headersList.get("x-forwarded-for")?.split(",")[0].trim() ||
+    headersList.get("x-real-ip") ||
+    "127.0.0.1";
+
+  const [{ data: vote }, { count }] = await Promise.all([
+    supabase
+      .from("anonymous_votes")
+      .select("item_id")
+      .eq("ip_address", ip)
+      .eq("category_slug", categorySlug)
+      .maybeSingle(),
+    supabase
+      .from("anonymous_votes")
+      .select("*", { count: "exact", head: true })
+      .eq("ip_address", ip),
+  ]);
+
+  return {
+    votedItemId: vote?.item_id ?? null,
+    remaining: Math.max(0, ANON_VOTE_LIMIT - (count ?? 0)),
+    isAuthenticated: false,
+  };
 }

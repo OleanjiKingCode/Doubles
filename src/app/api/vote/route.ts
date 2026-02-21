@@ -9,7 +9,7 @@ function getClientIp(req: Request): string {
   return (
     req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
     req.headers.get("x-real-ip") ||
-    "unknown"
+    "127.0.0.1"
   );
 }
 
@@ -49,6 +49,24 @@ export async function POST(req: Request) {
       );
     }
 
+    // One vote per category — check if already voted for ANY item in this category
+    const { data: existingCategoryVote } = await supabase
+      .from("votes")
+      .select("item_id")
+      .eq("user_id", userId)
+      .eq("category_slug", categorySlug)
+      .maybeSingle();
+
+    if (existingCategoryVote) {
+      return NextResponse.json(
+        {
+          error: "Already voted in this debate",
+          votedFor: existingCategoryVote.item_id,
+        },
+        { status: 409 }
+      );
+    }
+
     const { error } = await supabase.from("votes").insert({
       user_id: userId,
       category_slug: categorySlug,
@@ -58,7 +76,7 @@ export async function POST(req: Request) {
     if (error) {
       if (error.code === "23505") {
         return NextResponse.json(
-          { error: "Already voted for this item" },
+          { error: "Already voted in this debate" },
           { status: 409 }
         );
       }
@@ -71,18 +89,20 @@ export async function POST(req: Request) {
   // --- Anonymous user (IP-based) ---
   const ip = getClientIp(req);
 
-  // Check if already voted for this specific item
-  const { data: existingVote } = await supabase
+  // One vote per category — check if already voted for ANY item in this category
+  const { data: existingCategoryVote } = await supabase
     .from("anonymous_votes")
-    .select("id")
+    .select("item_id")
     .eq("ip_address", ip)
     .eq("category_slug", categorySlug)
-    .eq("item_id", itemId)
     .maybeSingle();
 
-  if (existingVote) {
+  if (existingCategoryVote) {
     return NextResponse.json(
-      { error: "Already voted for this item" },
+      {
+        error: "Already voted in this debate",
+        votedFor: existingCategoryVote.item_id,
+      },
       { status: 409 }
     );
   }
@@ -113,7 +133,7 @@ export async function POST(req: Request) {
   if (error) {
     if (error.code === "23505") {
       return NextResponse.json(
-        { error: "Already voted for this item" },
+        { error: "Already voted in this debate" },
         { status: 409 }
       );
     }
@@ -139,11 +159,10 @@ export async function GET(req: Request) {
     return NextResponse.json({ votes: [], fallback: true });
   }
 
-  // Anon status check: ?anon=true&category=slug&item=itemId
+  // Anon status check: ?anon=true&category=slug
   if (searchParams.get("anon") === "true") {
     const ip = getClientIp(req);
     const categorySlug = searchParams.get("category");
-    const itemId = searchParams.get("item");
 
     const { count } = await supabase
       .from("anonymous_votes")
@@ -152,16 +171,19 @@ export async function GET(req: Request) {
 
     const remaining = Math.max(0, ANON_VOTE_LIMIT - (count ?? 0));
 
-    if (categorySlug && itemId) {
+    // Check which item (if any) was voted for in this category
+    if (categorySlug) {
       const { data: existingVote } = await supabase
         .from("anonymous_votes")
-        .select("id")
+        .select("item_id")
         .eq("ip_address", ip)
         .eq("category_slug", categorySlug)
-        .eq("item_id", itemId)
         .maybeSingle();
 
-      return NextResponse.json({ voted: !!existingVote, remaining });
+      return NextResponse.json({
+        votedFor: existingVote?.item_id ?? null,
+        remaining,
+      });
     }
 
     return NextResponse.json({ remaining });
