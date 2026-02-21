@@ -1,39 +1,19 @@
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  Brain,
-  TrendingUp,
-  Users,
-  Blocks,
-  Car,
-  Tv,
-  Trophy,
-  Swords,
-} from "lucide-react";
-import { Category, getTopTwo } from "@/lib/data";
-
-const iconMap: Record<string, React.ElementType> = {
-  Brain,
-  TrendingUp,
-  Users,
-  Blocks,
-  Car,
-  Tv,
-  Trophy,
-  Swords,
-};
+import { ArrowUpRight, Brain } from "lucide-react";
+import { getTopTwo, type UnifiedCategory } from "@/lib/data";
+import { ICON_MAP } from "@/lib/icons";
 
 export function CategoryCard({
   category,
   index,
 }: {
-  category: Category;
+  category: UnifiedCategory;
   index: number;
 }) {
   const [first, second] = getTopTwo(category);
   const totalVotes = first.votes + second.votes;
-  const pct = Math.round((first.votes / totalVotes) * 100);
-  const Icon = iconMap[category.icon] || Brain;
+  const pct = totalVotes > 0 ? Math.round((first.votes / totalVotes) * 100) : 50;
+  const Icon = ICON_MAP[category.icon] || Brain;
 
   return (
     <Link
@@ -45,7 +25,14 @@ export function CategoryCard({
           <div className="w-9 h-9 bg-primary text-primary-foreground rounded-lg flex items-center justify-center">
             <Icon className="w-4 h-4" />
           </div>
-          <ArrowUpRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+          <div className="flex items-center gap-2">
+            {category.source === "user" && (
+              <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground border border-border px-1.5 py-0.5">
+                Community
+              </span>
+            )}
+            <ArrowUpRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+          </div>
         </div>
 
         <h3 className="font-mono text-sm font-bold uppercase tracking-wider">

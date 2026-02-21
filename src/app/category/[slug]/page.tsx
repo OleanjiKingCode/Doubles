@@ -1,38 +1,16 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { Brain, ArrowLeft, ExternalLink } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { DoublesDisplay } from "@/components/doubles-display";
 import { AIChatButton } from "@/components/ai-chat";
 import { VoteButton, VoteLimitIndicator } from "@/components/vote-button";
-import {
-  ArrowLeft,
-  Brain,
-  TrendingUp,
-  Users,
-  Blocks,
-  Car,
-  Tv,
-  Trophy,
-  Swords,
-} from "lucide-react";
-import {
-  categories,
-  getCategoryBySlug,
-  getTopTwo,
-  getRunnersUp,
-} from "@/lib/data";
+import { categories, getTopTwo, getRunnersUp } from "@/lib/data";
+import { getDebateBySlug } from "@/lib/debates";
+import { ICON_MAP } from "@/lib/icons";
 
-const iconMap: Record<string, React.ElementType> = {
-  Brain,
-  TrendingUp,
-  Users,
-  Blocks,
-  Car,
-  Tv,
-  Trophy,
-  Swords,
-};
+export const dynamicParams = true;
 
 export function generateStaticParams() {
   return categories.map((c) => ({ slug: c.slug }));
@@ -44,12 +22,12 @@ export default async function CategoryPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const category = getCategoryBySlug(slug);
+  const category = await getDebateBySlug(slug);
   if (!category) notFound();
 
   const [first, second] = getTopTwo(category);
   const runnersUp = getRunnersUp(category);
-  const Icon = iconMap[category.icon] || Brain;
+  const Icon = ICON_MAP[category.icon] || Brain;
 
   return (
     <main className="min-h-screen bg-background">
@@ -76,6 +54,22 @@ export default async function CategoryPage({
               <p className="mt-1 text-sm text-muted-foreground max-w-lg">
                 {category.description}
               </p>
+
+              {category.source === "user" && (
+                <div className="flex items-center gap-3 mt-2">
+                  {category.creatorName && (
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      Created by {category.creatorName}
+                    </span>
+                  )}
+                  {category.ipfsCid && (
+                    <span className="inline-flex items-center gap-1 font-mono text-[10px] text-muted-foreground border border-border px-1.5 py-0.5">
+                      <ExternalLink className="w-2.5 h-2.5" />
+                      IPFS
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

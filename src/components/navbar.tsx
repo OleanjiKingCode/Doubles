@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useSession, signIn, signOut } from "next-auth/react";
-import { LogIn, LogOut, User } from "lucide-react";
+import { LogIn, LogOut, User, Plus, Search } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -14,10 +15,25 @@ export function Navbar() {
         <Logo size="sm" />
 
         <div className="flex items-center gap-3">
+          <Link
+            href="/search"
+            className="text-muted-foreground hover:text-foreground transition-colors"
+            title="Search"
+          >
+            <Search className="w-4 h-4" />
+          </Link>
+
           <ThemeToggle />
 
           {session ? (
             <div className="flex items-center gap-3">
+              <Link
+                href="/create"
+                className="flex items-center gap-1.5 text-xs font-mono border border-border px-2.5 py-1 hover:bg-primary hover:text-primary-foreground transition-all"
+              >
+                <Plus className="w-3 h-3" />
+                <span className="hidden sm:inline">Create</span>
+              </Link>
               <div className="flex items-center gap-2">
                 {session.user?.image ? (
                   <img

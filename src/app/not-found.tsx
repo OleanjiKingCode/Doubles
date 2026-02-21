@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Search } from "lucide-react";
 
 export default function NotFound() {
   return (
@@ -11,14 +12,24 @@ export default function NotFound() {
           Not one of the two.
         </h1>
         <p className="mt-3 text-sm text-muted-foreground">
-          This page doesn&apos;t exist.
+          This page doesn&apos;t exist. Maybe what you&apos;re looking for is in
+          one of the debates.
         </p>
-        <Link
-          href="/"
-          className="inline-block mt-8 font-mono text-xs border-2 border-border px-6 py-3 hover:bg-primary hover:text-primary-foreground transition-all"
-        >
-          Back to DOUBLES
-        </Link>
+        <div className="mt-8 flex items-center justify-center gap-4">
+          <Link
+            href="/"
+            className="inline-block font-mono text-xs border-2 border-border px-6 py-3 hover:bg-primary hover:text-primary-foreground transition-all"
+          >
+            Back to DOUBLES
+          </Link>
+          <Link
+            href="/search"
+            className="inline-flex items-center gap-2 font-mono text-xs text-muted-foreground underline hover:text-foreground transition-colors"
+          >
+            <Search className="w-3 h-3" />
+            Search
+          </Link>
+        </div>
       </div>
     </main>
   );

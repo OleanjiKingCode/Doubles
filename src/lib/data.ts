@@ -15,6 +15,18 @@ export interface Category {
   items: Item[];
 }
 
+export interface UnifiedCategory extends Category {
+  source: "seed" | "user";
+  creatorId?: string;
+  creatorName?: string;
+  ipfsCid?: string;
+  createdAt?: string;
+}
+
+export function seedAsUnified(): UnifiedCategory[] {
+  return categories.map((c) => ({ ...c, source: "seed" as const }));
+}
+
 export const categories: Category[] = [
   {
     slug: "ai-models",

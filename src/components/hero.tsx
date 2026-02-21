@@ -5,9 +5,16 @@ import { Button } from "@/components/ui/button";
 import { ArrowDown } from "lucide-react";
 import { getTotalVotes, categories } from "@/lib/data";
 
-export function Hero() {
+export function Hero({
+  debateCount,
+  totalVotes: totalVotesProp,
+}: {
+  debateCount?: number;
+  totalVotes?: number;
+}) {
   const [votesDisplayed, setVotesDisplayed] = useState(0);
-  const totalVotes = getTotalVotes();
+  const totalVotes = totalVotesProp ?? getTotalVotes();
+  const debates = debateCount ?? categories.length;
 
   useEffect(() => {
     const duration = 2000;
@@ -95,7 +102,7 @@ export function Hero() {
             <div className="anim-fade-up delay-4 mt-10 flex items-center gap-8 font-mono text-xs">
               <div>
                 <div className="text-2xl font-bold tabular-nums">
-                  {categories.length}
+                  {debates}
                 </div>
                 <div className="text-[10px] uppercase tracking-widest text-muted-foreground mt-0.5">
                   Debates
